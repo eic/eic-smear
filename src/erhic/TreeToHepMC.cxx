@@ -483,6 +483,18 @@ Long64_t TreeToHepMC(const std::string& inputFileName,
       for( unsigned int t=0; t<inEvent->GetNTracks(); ++t) {
         Particle* inParticle = inEvent->GetTrack(t);
         
+        // In the JETSET record that DJANGOH writes, K(I,4) and K(I,5) of a parton
+        // with status 3, 13 or 14 are colour-flow pointers, not daughters. Taken as
+        // daughters they make a parton its own parent, or two partons each other's.
+        // Daughters always come later in the record; an index at or before the particle
+        // is an artifact (DJANGOH turns 0 into 1 when it inserts a radiated photon).
+        if ( branchClass->InheritsFrom("erhic::EventDjangoh") ){
+          const auto status = inParticle->GetStatus();
+          const bool colourflow = ( status==3 || status==13 || status==14 );
+          if ( colourflow || inParticle->GetChild1Index() <= inParticle->GetIndex() ) inParticle->SetChild1Index( 0 );
+          if ( colourflow || inParticle->GetChildNIndex() <= inParticle->GetIndex() ) inParticle->SetChildNIndex( 0 );
+        }
+
         // Do my children know me?
         auto myindex = inParticle->GetIndex();
         // std::cout << "Processing track " << t << " with index " << myindex << std::endl;
